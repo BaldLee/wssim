@@ -6,7 +6,7 @@
 // w114_049
 void sim_w114_049(wssim::Player &atk, wssim::Player &def) {
   for (int i = 0; i < 3; i++) {
-    for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 3; j++) {
       if (def.take_michiru(2)) {
         def.take_damage(2);
       }
@@ -30,7 +30,7 @@ void sim_w101_079(wssim::Player &atk, wssim::Player &def) {
 void sim_w112_003(wssim::Player &atk, wssim::Player &def) {
   for (int i = 0; i < 3; i++) {
     int x = def.take_michiru(4);
-    for (int i = 0; i < x; i++) {
+    for (int j = 0; j < x; j++) {
       def.take_damage(1);
     }
     atk.attack(def, 3);
@@ -42,7 +42,7 @@ void sim_w112_003(wssim::Player &atk, wssim::Player &def) {
 void sim_s109_060(wssim::Player &atk, wssim::Player &def) {
   for (int i = 0; i < 3; i++) {
     int x = def.take_michiru(6);
-    for (int i = 0; i < x; i++) {
+    for (int j = 0; j < x; j++) {
       def.take_damage(1);
     }
     atk.attack(def, 3);
@@ -54,7 +54,7 @@ void sim_s108_003(wssim::Player &atk, wssim::Player &def) {
   def.pop_bottom_until_climax(2);
   for (int i = 0; i < 3; i++) {
     int x = def.take_michiru(3);
-    for (int i = 0; i < x; i++) {
+    for (int j = 0; j < x; j++) {
       def.take_damage(2);
     }
     atk.attack(def, 3);
@@ -213,6 +213,7 @@ void sim_se46_56_test5(wssim::Player &atk, wssim::Player &def) {
 }
 
 void sim_s124_026_test0(wssim::Player &atk, wssim::Player &def) {
+  (void)atk;
   def.take_max_damage(4);
   def.take_max_damage(4);
   def.take_max_damage(4);

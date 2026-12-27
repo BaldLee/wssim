@@ -4,6 +4,7 @@
 #include <future>
 #include <iomanip>
 #include <iostream>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -13,7 +14,8 @@
 
 namespace wssim {
 template <typename Func>
-void benchmark(const int iterations, Func func);
+void benchmark(const int iterations, Func func,
+               const std::string& output_path = "./output.json");
 template <typename Func>
 int multithread_sim(BS::thread_pool& pool, const int thread_num,
                     const int inner_loop, Func func, const Player& atk,
@@ -23,7 +25,8 @@ int single_thread_task(Func func, const Player& atk, const Player& def,
                        const int inner_loop);
 
 template <typename Func>
-void benchmark(const int iterations, Func func) {
+void benchmark(const int iterations, Func func,
+               const std::string& output_path) {
     if (iterations <= 0) {
         return;
     }
@@ -70,10 +73,11 @@ void benchmark(const int iterations, Func func) {
         }
     }
 
-    // std::cout << j << std::endl;
-
-    // TODO: output file path should not be hard coded
-    std::ofstream o("./output.json");
+    std::ofstream o(output_path);
+    if (!o) {
+        std::cerr << "Failed to open output file: " << output_path << std::endl;
+        return;
+    }
     o << std::setw(4) << j << std::endl;
 }
 

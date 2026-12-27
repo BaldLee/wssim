@@ -19,8 +19,14 @@ Card Deck::pop_bottom() {
 
 std::string Deck::to_str() const {
     std::string ret("[");
-    std::for_each(__card_deque.begin(), __card_deque.end(),
-                  [&](auto x) { ret += x.to_str() + ","; });
+    bool first = true;
+    for (const auto& card : __card_deque) {
+        if (!first) {
+            ret += ",";
+        }
+        ret += card.to_str();
+        first = false;
+    }
     ret += "]";
     return ret;
 }
@@ -32,7 +38,7 @@ void Deck::add_cards(int _level, int _type, int _trigger, int _count) {
     }
 }
 
-void Deck::add_deck2top(const Deck deck) { add_cards2top(deck.__card_deque); }
+void Deck::add_deck2top(const Deck& deck) { add_cards2top(deck.__card_deque); }
 
 void Deck::shuffle() {
     // Each thread owns its RNG so multi-threaded simulations do not race on a
@@ -42,13 +48,17 @@ void Deck::shuffle() {
 }
 
 double Deck::get_compression_rate() const {
+    if (__card_deque.empty()) {
+        return 0.0;
+    }
     int cx_num = 0;
-    for (auto& card : __card_deque) {
+    for (const auto& card : __card_deque) {
         if (card.type() == Card::CLIMAX) {
             cx_num += 1;
         }
     }
-    return static_cast<double>(cx_num) / __card_deque.size();
+    return static_cast<double>(cx_num) /
+           static_cast<double>(__card_deque.size());
 }
 
 }  // namespace wssim
