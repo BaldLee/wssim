@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wssim 结果可视化</title>
+<style>
+  [hidden] { display: none !important; }
+
+  html, body { margin: 0; padding: 0; }
+
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --hover: rgba(11, 11, 11, 0.06);
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --error: #dc3c3d;
+    --shadow: 0 4px 16px rgba(11, 11, 11, 0.12);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --hover: rgba(255, 255, 255, 0.07);
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --error: #eb6263;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --hover: rgba(255, 255, 255, 0.07);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --error: #eb6263;
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  .viz-root {
+    min-height: 100vh;
+    padding: 24px clamp(16px, 4vw, 40px) 48px;
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+  }
+
+  .viz-root.is-dropping { outline: 2px dashed var(--series-1); outline-offset: -8px; }
+
+  .shell {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+
+  .subtitle { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+
+  .btn {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text-primary);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--hover); }
+  .btn:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .btn[aria-pressed="true"] { background: var(--hover); font-weight: 600; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .loader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+
+  .file-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--text-primary);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .file-btn:hover { background: var(--hover); }
+  .file-btn:focus-within { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .file-btn input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .path-form { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 1 280px; }
+  .path-input {
+    flex: 1 1 180px;
+    min-width: 0;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+  }
+  .path-input::placeholder { color: var(--text-secondary); }
+  .path-input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+  .status { font-size: 13px; color: var(--text-secondary); }
+  .status.is-error { color: var(--error); }
+
+  .empty-state {
+    padding: 40px 24px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+  .empty-state p { margin: 0; max-width: 60ch; margin-inline: auto; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .segmented { display: inline-flex; gap: 4px; }
+  .segmented .btn[aria-pressed="true"] { border-color: var(--text-secondary); }
+
+  .content { display: flex; flex-direction: column; gap: 12px; }
+  .content.is-loading { opacity: 0.55; }
+
+  .chart-card {
+    margin: 0;
+    padding: 16px clamp(12px, 2.5vw, 24px) 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .chart-head { display: flex; flex-direction: column; gap: 4px; }
+  .chart-sub { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    font-size: 12.5px;
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px 4px 8px;
+    cursor: pointer;
+  }
+  .legend-chip:hover { background: var(--hover); }
+  .legend-chip:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .legend-chip[aria-pressed="false"] { opacity: 0.42; }
+  .legend-key { display: block; flex: none; }
+
+  .plot-wrap {
+    position: relative;
+    outline: none;
+    border-radius: 8px;
+  }
+  .plot-wrap:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .plot-wrap svg { display: block; width: 100%; height: auto; touch-action: pan-y; user-select: none; }
+
+  .series-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .axis-line { stroke: var(--axis); stroke-width: 1; }
+  .crosshair-line { stroke: var(--axis); stroke-width: 1; }
+  .stroke-c1 { stroke: var(--series-1); }
+  .stroke-c2 { stroke: var(--series-2); }
+  .stroke-c3 { stroke: var(--series-3); }
+  .stroke-cn { stroke: var(--text-secondary); }
+  .fill-c1 { fill: var(--series-1); }
+  .fill-c2 { fill: var(--series-2); }
+  .fill-c3 { fill: var(--series-3); }
+  .fill-cn { fill: var(--text-secondary); }
+
+  .hover-dot { stroke: var(--surface-1); stroke-width: 2; }
+  .axis-label {
+    fill: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tooltip {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    min-width: 176px;
+    padding: 10px 12px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    font-size: 12px;
+  }
+  .tt-title { font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+  .tt-rows { display: grid; gap: 4px; }
+  .tt-row {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+  .tt-name { color: var(--text-secondary); white-space: nowrap; }
+  .tt-val {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tt-key { display: block; flex: none; }
+
+  .table-card { padding: 16px clamp(12px, 2.5vw, 24px); overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  caption {
+    caption-side: top;
+    text-align: left;
+    padding-bottom: 10px;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+  }
+  th, td {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  th { color: var(--text-secondary); font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+<div class="viz-root" id="app">
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Weiß Schwarz 概率曲线</h1>
+        <p class="subtitle">读取 wssim 的 benchmark JSON，比较不同场景在各生命值下的击杀概率。</p>
+      </div>
+      <button type="button" class="btn" id="theme-toggle">切换为深色</button>
+    </header>
+
+    <section class="card loader" aria-label="数据文件">
+      <label class="file-btn">
+        选择 JSON 文件
+        <input type="file" id="file-input" accept=".json,application/json">
+      </label>
+      <form class="path-form" id="path-form">
+        <input class="path-input" id="path-input" type="text" value="./output.json"
+               aria-label="JSON 文件路径" placeholder="./output.json">
+        <button type="submit" class="btn">载入路径</button>
+      </form>
+      <span class="status" id="status" role="status" aria-live="polite">准备载入…</span>
+    </section>
+
+    <section class="card empty-state" id="empty-state">
+      <p id="empty-text">正在尝试读取 ./output.json。若通过 file:// 直接打开，请使用“选择 JSON 文件”或拖放 JSON 文件到页面。</p>
+    </section>
+
+    <main class="content" id="content" hidden>
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="视图切换">
+          <button type="button" class="btn" id="view-chart" aria-pressed="true">图表</button>
+          <button type="button" class="btn" id="view-table" aria-pressed="false">表格</button>
+        </div>
+        <button type="button" class="btn" id="show-all">显示全部场景</button>
+      </div>
+
+      <section class="card chart-card" id="chart-card" aria-labelledby="chart-title">
+        <div class="chart-head">
+          <h2 id="chart-title">击杀概率随生命值变化</h2>
+          <p class="chart-sub">
+            横轴：生命值（等级-时钟） · 纵轴：击杀概率 · 颜色区分高潮数，线型区分牌堆数；点击图例可隐藏或显示场景。
+          </p>
+        </div>
+        <div class="legend" id="legend" role="group" aria-label="场景图例"></div>
+        <div class="plot-wrap" id="plot-wrap" tabindex="0" role="group"
+             aria-label="交互式折线图，使用左右方向键移动十字准星查看各生命值读数"
+             aria-describedby="chart-help">
+          <svg id="chart" role="img" aria-hidden="true"></svg>
+          <div class="tooltip" id="tooltip" hidden></div>
+          <p class="sr-only" id="chart-help">使用左右方向键切换生命值，Home 和 End 跳到两端；完整数据可切换到表格视图查看。</p>
+        </div>
+      </section>
+
+      <section class="card table-card" id="table-view" hidden aria-labelledby="table-title">
+        <h2 id="table-title" class="sr-only">数据表格</h2>
+        <div id="table-container"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const DASH_PATTERNS = ['', '8 5', '2 5', '12 4 2 4', '4 3 1 3'];
+
+  const els = {
+    app: document.getElementById('app'),
+    themeToggle: document.getElementById('theme-toggle'),
+    fileInput: document.getElementById('file-input'),
+    pathForm: document.getElementById('path-form'),
+    pathInput: document.getElementById('path-input'),
+    status: document.getElementById('status'),
+    emptyState: document.getElementById('empty-state'),
+    emptyText: document.getElementById('empty-text'),
+    content: document.getElementById('content'),
+    viewChart: document.getElementById('view-chart'),
+    viewTable: document.getElementById('view-table'),
+    showAll: document.getElementById('show-all'),
+    chartCard: document.getElementById('chart-card'),
+    legend: document.getElementById('legend'),
+    plotWrap: document.getElementById('plot-wrap'),
+    svg: document.getElementById('chart'),
+    tooltip: document.getElementById('tooltip'),
+    tableView: document.getElementById('table-view'),
+    tableContainer: document.getElementById('table-container'),
+  };
+
+  const state = {
+    scenarios: [],
+    hpValues: [],
+    sourceName: '',
+    hasData: false,
+    view: 'chart',
+    activeHp: null,
+    pointerY: null,
+    lastInput: 'pointer',
+    geometry: null,
+    loadingSeq: 0,
+  };
+
+  function svgEl(name, attrs) {
+    const node = document.createElementNS(SVG_NS, name);
+    if (attrs) {
+      for (const [key, value] of Object.entries(attrs)) {
+        if (value !== null && value !== undefined && value !== false) {
+          node.setAttribute(key, String(value));
+        }
+      }
+    }
+    return node;
+  }
+
+  function formatPercent(value) {
+    const pct = value * 100;
+    if (!Number.isFinite(pct)) return '—';
+    return pct.toFixed(2).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + '%';
+  }
+
+  function formatHp(hp) {
+    const level = Math.floor(hp / 7);
+    const clock = ((hp % 7) + 7) % 7;
+    return level + '-' + clock;
+  }
+
+  function setStatus(text, isError) {
+    els.status.textContent = text;
+    els.status.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function parseData(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('JSON 顶层必须是以场景键为属性的对象');
+    }
+    const entries = Object.entries(raw);
+    if (entries.length === 0) {
+      throw new Error('JSON 中没有场景数据');
+    }
+
+    const scenarios = [];
+    for (const [key, seriesObj] of entries) {
+      if (!seriesObj || typeof seriesObj !== 'object' || Array.isArray(seriesObj)) {
+        throw new Error('场景 "' + key + '" 的数据格式不正确');
+      }
+      const points = new Map();
+      for (const [hpStr, rawVal] of Object.entries(seriesObj)) {
+        const hp = Number(hpStr);
+        const val = Number(rawVal);
+        if (!Number.isFinite(hp) || !Number.isFinite(val)) {
+          throw new Error('场景 "' + key + '" 包含无效数值');
+        }
+        points.set(hp, Math.min(1, Math.max(0, val)));
+      }
+      const match = key.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+      scenarios.push({
+        key,
+        climax: match ? Number(match[1]) : null,
+        deck: match ? Number(match[2]) : null,
+        points,
+        visible: true,
+        colorClass: 'cn',
+        dash: '',
+      });
+    }
+
+    const hpValues = Array.from(
+      new Set(scenarios.flatMap((s) => Array.from(s.points.keys())))
+    ).sort((a, b) => a - b);
+    if (hpValues.length === 0) {
+      throw new Error('没有有效的生命值数据');
+    }
+
+    const climaxValues = Array.from(
+      new Set(scenarios.filter((s) => s.climax !== null).map((s) => s.climax))
+    ).sort((a, b) => a - b);
+    const deckValues = Array.from(
+      new Set(scenarios.filter((s) => s.deck !== null).map((s) => s.deck))
+    ).sort((a, b) => a - b);
+
+    for (const scenario of scenarios) {
+      const ci = scenario.climax === null ? -1 : climaxValues.indexOf(scenario.climax);
+      scenario.colorClass = ci >= 0 && ci < 3 ? 'c' + (ci + 1) : 'cn';
+      const di = scenario.deck === null ? -1 : deckValues.indexOf(scenario.deck);
+      scenario.dash = di >= 0 ? DASH_PATTERNS[Math.min(di, DASH_PATTERNS.length - 1)] : '4 4';
+    }
+
+    return { scenarios, hpValues };
+  }
+
+  function applyData(data, sourceName) {
+    state.scenarios = data.scenarios;
+    state.hpValues = data.hpValues;
+    state.sourceName = sourceName;
+    state.hasData = true;
+    state.activeHp = null;
+
+    els.emptyState.hidden = true;
+    els.content.hidden = false;
+    els.content.classList.remove('is-loading');
+    setStatus(
+      '已载入 ' + sourceName + ' · ' + state.scenarios.length + ' 个场景 · ' +
+      state.hpValues.length + ' 个生命值'
+    );
+
+    renderLegend();
+    renderTable();
+    setView(state.view);
+  }
+
+  function setError(message) {
+    setStatus(message, true);
+    els.content.classList.remove('is-loading');
+    if (!state.hasData) {
+      els.emptyState.hidden = false;
+      els.emptyText.textContent = message;
+    }
+  }
+
+  function loadText(sourceName, text) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      setError('JSON 解析失败：' + err.message);
+      return;
+    }
+    try {
+      applyData(parseData(parsed), sourceName);
+    } catch (err) {
+      setError('数据格式错误：' + err.message);
+    }
+  }
+
+  async function loadPath(path) {
+    const target = path.trim();
+    if (!target) {
+      setError('请输入 JSON 文件路径');
+      return;
+    }
+    const seq = ++state.loadingSeq;
+    if (state.hasData) {
+      els.content.classList.add('is-loading');
+    }
+    setStatus('正在读取 ' + target + '…');
+    try {
+      const response = await fetch(target, { cache: 'no-store' });
+      if (seq !== state.loadingSeq) return;
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+      const text = await response.text();
+      if (seq !== state.loadingSeq) return;
+      loadText(target, text);
+    } catch (err) {
+      if (seq !== state.loadingSeq) return;
+      let message = '无法读取 ' + target + '：' + err.message;
+      if (window.location.protocol === 'file:') {
+        message += '。通过 file:// 直接打开时请使用“选择 JSON 文件”，或通过本地 HTTP 服务访问。';
+      }
+      setError(message);
+    }
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    const seq = ++state.loadingSeq;
+    if (state.hasData) {
+      els.content.classList.add('is-loading');
+    }
+    setStatus('正在读取 ' + file.name + '…');
+    try {
+      const text = await file.text();
+      if (seq !== state.loadingSeq) return;
+      loadText(file.name, text);
+    } catch (err) {
+      if (seq !== state.loadingSeq) return;
+      setError('无法读取 ' + file.name + '：' + err.message);
+    }
+  }
+
+  function renderLegend() {
+    els.legend.replaceChildren();
+    for (const scenario of state.scenarios) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'legend-chip';
+      button.setAttribute('aria-pressed', String(scenario.visible));
+      button.title = scenario.climax !== null
+        ? '高潮 ' + scenario.climax + ' · 牌堆 ' + scenario.deck
+        : scenario.key;
+
+      const key = svgEl('svg', {
+        class: 'legend-key',
+        width: 34,
+        height: 12,
+        viewBox: '0 0 34 12',
+        'aria-hidden': 'true',
+      });
+      const line = svgEl('line', {
+        x1: 1,
+        y1: 6,
+        x2: 33,
+        y2: 6,
+        'stroke-width': 2,
+        'stroke-linecap': 'round',
+        class: 'series-line stroke-' + scenario.colorClass,
+      });
+      if (scenario.dash) line.setAttribute('stroke-dasharray', scenario.dash);
+      key.appendChild(line);
+
+      const label = document.createElement('span');
+      label.textContent = scenario.key;
+      button.appendChild(key);
+      button.appendChild(label);
+      button.addEventListener('click', function () {
+        scenario.visible = !scenario.visible;
+        updateAfterVisibilityChange();
+      });
+      els.legend.appendChild(button);
+    }
+  }
+
+  function updateAfterVisibilityChange() {
+    const chips = els.legend.querySelectorAll('.legend-chip');
+    state.scenarios.forEach(function (scenario, index) {
+      if (chips[index]) {
+        chips[index].setAttribute('aria-pressed', String(scenario.visible));
+      }
+    });
+    renderChart();
+    renderTable();
+    if (state.activeHp !== null) {
+      updateHover();
+    }
+  }
+
+  function renderChart() {
+    const measuredWidth = Math.floor(els.plotWrap.clientWidth);
+    const width = Math.max(260, measuredWidth || 800);
+    const cssScale = measuredWidth > 0 ? measuredWidth / width : 1;
+    const compact = width < 640;
+    const height = compact ? 380 : 440;
+    const margin = {
+      top: 18,
+      right: compact ? 16 : 24,
+      bottom: compact ? 68 : 50,
+      left: 54,
+    };
+    const plotW = Math.max(10, width - margin.left - margin.right);
+    const plotH = height - margin.top - margin.bottom;
+    const hpValues = state.hpValues;
+    const minHp = hpValues[0];
+    const maxHp = hpValues[hpValues.length - 1];
+    const padX = 8;
+
+    function xForHp(hp) {
+      if (hpValues.length === 1) {
+        return margin.left + plotW / 2;
+      }
+      return margin.left + padX +
+        ((hp - minHp) / (maxHp - minHp)) * (plotW - 2 * padX);
+    }
+    function yForValue(value) {
+      return margin.top + (1 - value) * plotH;
+    }
+
+    state.geometry = {
+      width,
+      height,
+      margin,
+      plotW,
+      plotH,
+      xForHp,
+      yForValue,
+      top: margin.top,
+      bottom: margin.top + plotH,
+      cssScale,
+      viewWidth: width * cssScale,
+      viewHeight: height * cssScale,
+    };
+
+    const svg = els.svg;
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
+    svg.replaceChildren();
+
+    const gridLayer = svgEl('g', { 'aria-hidden': 'true' });
+    const axisLayer = svgEl('g', { 'aria-hidden': 'true' });
+    const seriesLayer = svgEl('g', { 'aria-hidden': 'true' });
+    const hoverLayer = svgEl('g', { class: 'hover-layer', 'aria-hidden': 'true' });
+    svg.appendChild(gridLayer);
+    svg.appendChild(axisLayer);
+    svg.appendChild(seriesLayer);
+    svg.appendChild(hoverLayer);
+
+    // Y grid and ticks
+    for (let i = 0; i <= 5; i++) {
+      const value = i / 5;
+      const y = yForValue(value);
+      gridLayer.appendChild(svgEl('line', {
+        x1: margin.left,
+        x2: margin.left + plotW,
+        y1: y,
+        y2: y,
+        class: value === 0 ? 'axis-line' : 'grid-line',
+      }));
+      const label = svgEl('text', {
+        x: margin.left - 8,
+        y: y + 4,
+        'text-anchor': 'end',
+        class: 'axis-label',
+      });
+      label.textContent = Math.round(value * 100) + '%';
+      axisLayer.appendChild(label);
+    }
+
+    // Y axis line
+    axisLayer.appendChild(svgEl('line', {
+      x1: margin.left,
+      x2: margin.left,
+      y1: margin.top,
+      y2: margin.top + plotH,
+      class: 'axis-line',
+    }));
+
+    // X ticks
+    const tickStep = Math.max(1, Math.ceil(hpValues.length / (compact ? 8 : 14)));
+    hpValues.forEach(function (hp, index) {
+      if (index % tickStep !== 0) return;
+      const x = xForHp(hp);
+      const y = margin.top + plotH + 16;
+      axisLayer.appendChild(svgEl('line', {
+        x1: x,
+        x2: x,
+        y1: margin.top + plotH,
+        y2: margin.top + plotH + 4,
+        class: 'axis-line',
+      }));
+      const label = svgEl('text', {
+        x: x,
+        y: y,
+        'text-anchor': compact ? 'end' : 'middle',
+        class: 'axis-label',
+      });
+      if (compact) {
+        label.setAttribute('transform', 'rotate(-45 ' + x + ' ' + y + ')');
+      }
+      label.textContent = formatHp(hp);
+      axisLayer.appendChild(label);
+    });
+
+    // Series lines
+    const visible = state.scenarios.filter((s) => s.visible);
+    if (visible.length === 0) {
+      const msg = svgEl('text', {
+        x: margin.left + plotW / 2,
+        y: margin.top + plotH / 2,
+        'text-anchor': 'middle',
+        class: 'axis-label',
+      });
+      msg.textContent = '请至少选择一个场景';
+      seriesLayer.appendChild(msg);
+    } else {
+      for (const scenario of visible) {
+        let d = '';
+        let penDown = false;
+        for (const hp of hpValues) {
+          if (!scenario.points.has(hp)) {
+            penDown = false;
+            continue;
+          }
+          const x = xForHp(hp);
+          const y = yForValue(scenario.points.get(hp));
+          d += (penDown ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2) + ' ';
+          penDown = true;
+        }
+        if (!d) continue;
+        const path = svgEl('path', {
+          d: d.trim(),
+          class: 'series-line stroke-' + scenario.colorClass,
+          'stroke-width': 2,
+        });
+        if (scenario.dash) path.setAttribute('stroke-dasharray', scenario.dash);
+        seriesLayer.appendChild(path);
+      }
+    }
+
+    if (state.activeHp !== null && !hpValues.includes(state.activeHp)) {
+      state.activeHp = null;
+    }
+    if (state.activeHp === null) {
+      els.tooltip.hidden = true;
+    }
+  }
+
+  function nearestHp(x) {
+    const geo = state.geometry;
+    const hpValues = state.hpValues;
+    let best = hpValues[0];
+    let bestDist = Infinity;
+    for (const hp of hpValues) {
+      const dist = Math.abs(geo.xForHp(hp) - x);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = hp;
+      }
+    }
+    return best;
+  }
+
+  function eventToSvgPoint(evt) {
+    const geo = state.geometry;
+    const rect = els.svg.getBoundingClientRect();
+    const sx = geo.width / rect.width;
+    const sy = geo.height / rect.height;
+    return {
+      x: (evt.clientX - rect.left) * sx,
+      y: (evt.clientY - rect.top) * sy,
+    };
+  }
+
+  function createTooltipKey(scenario) {
+    const svg = svgEl('svg', {
+      class: 'tt-key',
+      width: 26,
+      height: 8,
+      viewBox: '0 0 26 8',
+      'aria-hidden': 'true',
+    });
+    const line = svgEl('line', {
+      x1: 1,
+      y1: 4,
+      x2: 25,
+      y2: 4,
+      'stroke-width': 2,
+      'stroke-linecap': 'round',
+      class: 'series-line stroke-' + scenario.colorClass,
+    });
+    if (scenario.dash) line.setAttribute('stroke-dasharray', scenario.dash);
+    svg.appendChild(line);
+    return svg;
+  }
+
+  function updateHover() {
+    const tooltip = els.tooltip;
+    const geo = state.geometry;
+    const hoverLayer = els.svg.querySelector('.hover-layer');
+    if (!geo || !hoverLayer) {
+      tooltip.hidden = true;
+      return;
+    }
+    hoverLayer.replaceChildren();
+
+    if (state.activeHp === null) {
+      tooltip.hidden = true;
+      return;
+    }
+
+    const hp = state.activeHp;
+    const x = geo.xForHp(hp);
+
+    hoverLayer.appendChild(svgEl('line', {
+      x1: x,
+      x2: x,
+      y1: geo.top,
+      y2: geo.bottom,
+      class: 'crosshair-line',
+    }));
+
+    tooltip.replaceChildren();
+    const title = document.createElement('div');
+    title.className = 'tt-title';
+    title.textContent = 'HP ' + hp + ' · ' + formatHp(hp);
+    tooltip.appendChild(title);
+
+    const rows = document.createElement('div');
+    rows.className = 'tt-rows';
+    let rowCount = 0;
+
+    for (const scenario of state.scenarios) {
+      if (!scenario.visible || !scenario.points.has(hp)) continue;
+      const value = scenario.points.get(hp);
+      rowCount++;
+
+      hoverLayer.appendChild(svgEl('circle', {
+        cx: x,
+        cy: geo.yForValue(value),
+        r: 4.5,
+        class: 'hover-dot fill-' + scenario.colorClass,
+      }));
+
+      const row = document.createElement('div');
+      row.className = 'tt-row';
+      row.appendChild(createTooltipKey(scenario));
+
+      const name = document.createElement('span');
+      name.className = 'tt-name';
+      name.textContent = scenario.key;
+
+      const val = document.createElement('span');
+      val.className = 'tt-val';
+      val.textContent = formatPercent(value);
+
+      row.appendChild(name);
+      row.appendChild(val);
+      rows.appendChild(row);
+    }
+
+    if (rowCount === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'tt-name';
+      empty.textContent = state.scenarios.some((s) => s.visible)
+        ? '该生命值无数据'
+        : '未选择场景';
+      rows.appendChild(empty);
+    }
+
+    tooltip.appendChild(rows);
+    tooltip.hidden = false;
+
+    const tipW = tooltip.offsetWidth;
+    const tipH = tooltip.offsetHeight;
+    const xPx = x * geo.cssScale;
+    let left = xPx + 14;
+    if (left + tipW > geo.viewWidth - 4) {
+      left = xPx - tipW - 14;
+    }
+    left = Math.max(4, Math.min(geo.viewWidth - tipW - 4, left));
+    const anchorY = (state.pointerY !== null ? state.pointerY : geo.top + geo.plotH / 2) *
+      geo.cssScale;
+    let top = anchorY - tipH / 2;
+    top = Math.max(4, Math.min(geo.viewHeight - tipH - 4, top));
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+  }
+
+  function clearHover() {
+    state.activeHp = null;
+    state.pointerY = null;
+    updateHover();
+  }
+
+  function moveActive(delta) {
+    if (state.hpValues.length === 0) return;
+    const hpValues = state.hpValues;
+    if (state.activeHp === null) {
+      state.activeHp = hpValues[0];
+    } else {
+      const current = hpValues.indexOf(state.activeHp);
+      const next = Math.max(0, Math.min(hpValues.length - 1, current + delta));
+      state.activeHp = hpValues[next];
+    }
+    state.pointerY = null;
+    updateHover();
+  }
+
+  function renderTable() {
+    const visible = state.scenarios.filter((s) => s.visible);
+    els.tableContainer.replaceChildren();
+    if (visible.length === 0) {
+      const msg = document.createElement('p');
+      msg.className = 'status';
+      msg.textContent = '没有可见的场景，请在图表视图中重新选择图例。';
+      els.tableContainer.appendChild(msg);
+      return;
+    }
+
+    const table = document.createElement('table');
+    const caption = document.createElement('caption');
+    caption.textContent = '各生命值下各场景的击杀概率（数据来源：' + state.sourceName + '）';
+    table.appendChild(caption);
+
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    const hpHeader = document.createElement('th');
+    hpHeader.scope = 'col';
+    hpHeader.textContent = '生命值（等级-时钟）';
+    headRow.appendChild(hpHeader);
+    for (const scenario of visible) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = scenario.key;
+      headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const hp of state.hpValues) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = formatHp(hp) + '（' + hp + '）';
+      tr.appendChild(th);
+      for (const scenario of visible) {
+        const td = document.createElement('td');
+        td.textContent = scenario.points.has(hp)
+          ? formatPercent(scenario.points.get(hp))
+          : '—';
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    els.tableContainer.appendChild(table);
+  }
+
+  function setView(view) {
+    state.view = view === 'table' ? 'table' : 'chart';
+    const isChart = state.view === 'chart';
+    els.chartCard.hidden = !isChart;
+    els.tableView.hidden = isChart;
+    els.viewChart.setAttribute('aria-pressed', String(isChart));
+    els.viewTable.setAttribute('aria-pressed', String(!isChart));
+    if (!isChart) {
+      clearHover();
+    } else if (state.hasData) {
+      renderChart();
+      if (state.activeHp !== null) {
+        updateHover();
+      }
+    }
+  }
+
+  // Events: file loading
+  els.pathForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    loadPath(els.pathInput.value);
+  });
+
+  els.fileInput.addEventListener('change', function () {
+    const file = els.fileInput.files && els.fileInput.files[0];
+    loadFile(file);
+    els.fileInput.value = '';
+  });
+
+  els.app.addEventListener('dragover', function (event) {
+    if (event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files')) {
+      event.preventDefault();
+      els.app.classList.add('is-dropping');
+    }
+  });
+  els.app.addEventListener('dragleave', function (event) {
+    if (!els.app.contains(event.relatedTarget)) {
+      els.app.classList.remove('is-dropping');
+    }
+  });
+  els.app.addEventListener('drop', function (event) {
+    event.preventDefault();
+    els.app.classList.remove('is-dropping');
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  // Events: view / legend
+  els.viewChart.addEventListener('click', function () { setView('chart'); });
+  els.viewTable.addEventListener('click', function () { setView('table'); });
+  els.showAll.addEventListener('click', function () {
+    let changed = false;
+    for (const scenario of state.scenarios) {
+      if (!scenario.visible) {
+        scenario.visible = true;
+        changed = true;
+      }
+    }
+    if (changed) updateAfterVisibilityChange();
+  });
+
+  // Events: chart hover and keyboard
+  els.svg.addEventListener('pointermove', function (event) {
+    if (!state.geometry || !state.hasData || state.hpValues.length === 0) return;
+    const point = eventToSvgPoint(event);
+    const geo = state.geometry;
+    if (point.x < geo.margin.left - 8 || point.x > geo.margin.left + geo.plotW + 8) {
+      if (state.lastInput === 'pointer') clearHover();
+      return;
+    }
+    state.lastInput = 'pointer';
+    state.activeHp = nearestHp(point.x);
+    state.pointerY = point.y;
+    updateHover();
+  });
+  els.svg.addEventListener('pointerdown', function (event) {
+    if (!state.geometry) return;
+    const point = eventToSvgPoint(event);
+    const geo = state.geometry;
+    if (point.x < geo.margin.left - 8 || point.x > geo.margin.left + geo.plotW + 8) {
+      return;
+    }
+    state.lastInput = 'pointer';
+    state.activeHp = nearestHp(point.x);
+    state.pointerY = point.y;
+    updateHover();
+  });
+  els.svg.addEventListener('pointerleave', function () {
+    if (state.lastInput === 'pointer') {
+      clearHover();
+    }
+  });
+
+  els.plotWrap.addEventListener('focus', function () {
+    if (els.plotWrap.matches(':focus-visible') && state.hasData && state.hpValues.length > 0) {
+      state.lastInput = 'keyboard';
+      if (state.activeHp === null) {
+        state.activeHp = state.hpValues[Math.floor(state.hpValues.length / 2)];
+      }
+      updateHover();
+    }
+  });
+  els.plotWrap.addEventListener('blur', function () {
+    clearHover();
+  });
+  els.plotWrap.addEventListener('keydown', function (event) {
+    if (!state.hasData || state.hpValues.length === 0) return;
+    const hpValues = state.hpValues;
+    let handled = true;
+    switch (event.key) {
+      case 'ArrowRight':
+        state.lastInput = 'keyboard';
+        moveActive(1);
+        break;
+      case 'ArrowLeft':
+        state.lastInput = 'keyboard';
+        moveActive(-1);
+        break;
+      case 'Home':
+        state.lastInput = 'keyboard';
+        state.activeHp = hpValues[0];
+        state.pointerY = null;
+        updateHover();
+        break;
+      case 'End':
+        state.lastInput = 'keyboard';
+        state.activeHp = hpValues[hpValues.length - 1];
+        state.pointerY = null;
+        updateHover();
+        break;
+      default:
+        handled = false;
+    }
+    if (handled) {
+      event.preventDefault();
+    }
+  });
+
+  // Theme toggle
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  function effectiveTheme() {
+    const forced = document.documentElement.dataset.theme;
+    if (forced === 'dark' || forced === 'light') return forced;
+    return darkQuery.matches ? 'dark' : 'light';
+  }
+  function updateThemeButton() {
+    const effective = effectiveTheme();
+    const next = effective === 'dark' ? '浅色' : '深色';
+    els.themeToggle.textContent = '切换为' + next;
+    els.themeToggle.setAttribute('aria-label', '切换为' + next + '模式');
+  }
+  els.themeToggle.addEventListener('click', function () {
+    document.documentElement.dataset.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    updateThemeButton();
+  });
+  if (typeof darkQuery.addEventListener === 'function') {
+    darkQuery.addEventListener('change', updateThemeButton);
+  }
+  updateThemeButton();
+
+  // Responsive redraw
+  let resizeRaf = 0;
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(function () {
+      if (!state.hasData || state.view !== 'chart') return;
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(function () {
+        renderChart();
+        if (state.activeHp !== null) {
+          updateHover();
+        }
+      });
+    });
+    observer.observe(els.plotWrap);
+  } else {
+    window.addEventListener('resize', function () {
+      if (!state.hasData || state.view !== 'chart') return;
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(function () {
+        renderChart();
+        if (state.activeHp !== null) {
+          updateHover();
+        }
+      });
+    });
+  }
+
+  // Initial load
+  const params = new URLSearchParams(window.location.search);
+  const initialPath = params.get('file') || './output.json';
+  els.pathInput.value = initialPath;
+  loadPath(initialPath);
+})();
+</script>
+</body>
+</html>
