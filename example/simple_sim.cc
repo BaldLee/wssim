@@ -241,8 +241,8 @@ void sim_s124_053(wssim::Player &atk, wssim::Player &def) {
     }
     def.shuffle_deck();
     auto card2top = def.get_nonCX_fromWR(1);
-    if (!card2deck.empty()) {
-      def.deck().add_cards2top(card2deck);
+    if (!card2top.empty()) {
+      def.deck().add_cards2top(card2top);
     }
     atk.attack(def, 3);
   }
@@ -258,8 +258,8 @@ void sim_s124_053_with_koukei(wssim::Player &atk, wssim::Player &def) {
     }
     def.shuffle_deck();
     auto card2top = def.get_nonCX_fromWR(1);
-    if (!card2deck.empty()) {
-      def.deck().add_cards2top(card2deck);
+    if (!card2top.empty()) {
+      def.deck().add_cards2top(card2top);
     }
     atk.attack(def, 3);
   }

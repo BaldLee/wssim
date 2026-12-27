@@ -54,7 +54,7 @@ class Deck {
     void add_cards2top(const Container& container) {
         static_assert(std::is_same_v<typename Container::value_type,
                                      typename std::deque<Card>::value_type>);
-        __card_deque.insert(__card_deque.end(), container.begin(),
+        __card_deque.insert(__card_deque.begin(), container.begin(),
                             container.end());
     }
 
@@ -63,7 +63,5 @@ class Deck {
    private:
     // <TOP> [card, card, ..., card] <BOTTOM>
     std::deque<Card> __card_deque;
-    static std::mt19937 rng;
-    static std::random_device rd;
 };
 }  // namespace wssim
