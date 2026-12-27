@@ -64,7 +64,6 @@ bool Player::take_damage(const int damage) {
     }
     auto card = __deck.pop_top();
     tmp.push_back(card);
-    refresh_check();
     if (card.type() == Card::CLIMAX) {
       canceled = true;
       break;
@@ -94,7 +93,6 @@ bool Player::take_max_damage(const int damage) {
     }
     auto card = __deck.pop_top();
     tmp.push_back(card);
-    refresh_check();
     if (card.type() == Card::CLIMAX) {
       canceled = true;
       break;
@@ -118,7 +116,6 @@ int Player::trigger() {
   }
   auto card = __deck.pop_top();
   __stock.push_top(card);
-  refresh_check();
   return card.trigger();
 }
 
@@ -144,7 +141,6 @@ int Player::take_michiru(const int count) {
     if (card.type() == Card::CLIMAX) {
       res += 1;
     }
-    refresh_check();
   }
   return res;
 }
@@ -161,7 +157,6 @@ void Player::pop_bottom_until_climax(const int count) {
       break;
     }
     __waiting_room.push_top(__deck.pop_bottom());
-    refresh_check();
   }
 }
 
@@ -180,7 +175,6 @@ int Player::brainstorm(const int count) {
     if (card.type() == Card::CLIMAX) {
       res += 1;
     }
-    refresh_check();
   }
   __waiting_room.add_cards2top(tmp);
   return res;
@@ -203,7 +197,6 @@ int Player::take_moka(const int count) {
     } else {
       tmp.push_back(card);
     }
-    refresh_check();
   }
   __deck.add_cards2top(tmp);
   return res;
@@ -233,7 +226,6 @@ void Player::take_koukei() {
       }
     }
     __stock.push_top(__deck.pop_top());
-    refresh_check();
   }
 }
 

@@ -46,7 +46,7 @@ class Deck {
 
     // void add_cards2top(const std::vector<Card>& cards);
 
-    void add_deck2top(const Deck deck);
+    void add_deck2top(const Deck& deck);
 
     double get_compression_rate() const;
 
