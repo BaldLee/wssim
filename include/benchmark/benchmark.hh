@@ -29,8 +29,8 @@ void benchmark(const int iterations, Func func) {
     const int true_iteraroins = thread_num * inner_loop;
     BS::thread_pool pool(thread_num);
     /* We assume the triggers in attacker's deck in 7/21 */
-    atk.deck().add_cards(0, Card::CHAR, 0, 7);
-    atk.deck().add_cards(0, Card::CHAR, 1, 14);
+    atk.deck().add_cards(0, Card::CHAR, 1, 7);
+    atk.deck().add_cards(0, Card::CHAR, 0, 14);
     /* We will go through
      *  4/20, 4/25, 4/30
      *  6/20, 6/25, 6/30

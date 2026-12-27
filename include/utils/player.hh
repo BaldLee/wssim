@@ -61,10 +61,12 @@ class Player {
 
     /* If the damage of attack is canceled , it will return true, otherwise it
      * will return false */
-    bool attack(Player& def, const int soul);
+    bool attack(Player& def, const int soul, const int trigger_count = 1);
 
     /* functions for different effects*/
     int take_michiru(const int count);
+
+    void take_koukei();
 
     void pop_bottom_until_climax(const int count);
 

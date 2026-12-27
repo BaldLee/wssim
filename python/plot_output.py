@@ -49,6 +49,6 @@ if __name__ == "__main__":
 
     ax.grid()
     ax.legend()
-    plt.rcParams["font.sans-serif"] = "WenQuanYi Zen Hei"
+    plt.rcParams['font.sans-serif'] = ["FandolHei"]
     plt.title(title)
     plt.savefig("plot.png", dpi=300)
