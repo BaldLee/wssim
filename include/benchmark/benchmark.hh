@@ -1,6 +1,8 @@
+#include <algorithm>
 #include <fstream>
 #include <functional>
 #include <future>
+#include <iomanip>
 #include <iostream>
 #include <thread>
 #include <vector>
@@ -22,11 +24,17 @@ int single_thread_task(Func func, const Player& atk, const Player& def,
 
 template <typename Func>
 void benchmark(const int iterations, Func func) {
+    if (iterations <= 0) {
+        return;
+    }
     nlohmann::json j;
     Player atk;
-    const int thread_num = std::thread::hardware_concurrency() / 2;
+    const int hw_threads =
+        static_cast<int>(std::thread::hardware_concurrency());
+    const int preferred_threads = std::max(1, hw_threads / 2);
+    const int thread_num = std::min(preferred_threads, iterations);
     const int inner_loop = iterations / thread_num;
-    const int true_iteraroins = thread_num * inner_loop;
+    const int true_iterations = thread_num * inner_loop;
     BS::thread_pool pool(thread_num);
     /* We assume the triggers in attacker's deck in 7/21 */
     atk.deck().add_cards(0, Card::CHAR, 1, 7);
@@ -57,7 +65,7 @@ void benchmark(const int iterations, Func func) {
                 auto res = multithread_sim(pool, thread_num, inner_loop, func,
                                            atk, def);
                 j[json_index][std::to_string(hp)] =
-                    static_cast<double>(res) / true_iteraroins;
+                    static_cast<double>(res) / true_iterations;
             }
         }
     }

@@ -1,9 +1,6 @@
 #include "utils/deck.hh"
 
 namespace wssim {
-std::random_device Deck::rd;
-std::mt19937 Deck::rng(Deck::rd());
-
 void Deck::push_top(const Card& c) { __card_deque.push_front(c); }
 
 void Deck::push_bottom(const Card& c) { __card_deque.push_back(c); }
@@ -15,8 +12,8 @@ Card Deck::pop_top() {
 }
 
 Card Deck::pop_bottom() {
-    auto bottom = __card_deque.front();
-    __card_deque.pop_front();
+    auto bottom = __card_deque.back();
+    __card_deque.pop_back();
     return bottom;
 }
 
@@ -38,6 +35,9 @@ void Deck::add_cards(int _level, int _type, int _trigger, int _count) {
 void Deck::add_deck2top(const Deck deck) { add_cards2top(deck.__card_deque); }
 
 void Deck::shuffle() {
+    // Each thread owns its RNG so multi-threaded simulations do not race on a
+    // shared static engine.
+    thread_local std::mt19937 rng(std::random_device{}());
     std::shuffle(__card_deque.begin(), __card_deque.end(), rng);
 }
 
